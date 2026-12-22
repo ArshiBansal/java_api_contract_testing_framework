@@ -1,0 +1,96 @@
+openapi: 3.0.3
+info:
+  title: Orders API
+  version: 1.0.0
+  description: Small API contract used by the local testing examples.
+servers:
+  - url: http://localhost:8089
+paths:
+  /api/v1/orders/{orderId}:
+    get:
+      operationId: getOrder
+      summary: Retrieve an order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Missing or invalid credentials
+        "404":
+          description: Order does not exist
+  /api/v1/orders:
+    post:
+      operationId: createOrder
+      summary: Create an order
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrder"
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Invalid order
+        "401":
+          description: Missing or invalid credentials
+        "403":
+          description: Insufficient permissions
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    CreateOrder:
+      type: object
+      required:
+        - sku
+        - quantity
+      properties:
+        sku:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 1
+    Order:
+      type: object
+      required:
+        - id
+        - status
+        - total
+        - currency
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+            - CREATED
+        total:
+          type: number
+          format: double
+          minimum: 0
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
