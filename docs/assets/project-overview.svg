@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="370" viewBox="0 0 1120 370" role="img" aria-labelledby="title description">
+  <title id="title">Project architecture overview</title>
+  <desc id="description">API contract tests exercise a Spring Boot orders API, which persists orders in PostgreSQL. Maven runs tests and JaCoCo and PIT provide quality reports.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="370" rx="20" fill="#f8fafc"/>
+  <text x="40" y="48" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="700">A focused test-to-service workflow</text>
+  <text x="40" y="76" fill="#475569" font-family="Arial, Helvetica, sans-serif" font-size="15">Local contract checks, a small Spring API, and repeatable quality reports</text>
+
+  <rect x="42" y="122" width="240" height="142" rx="14" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+  <text x="64" y="155" fill="#0c4a6e" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700">Contract tests</text>
+  <text x="64" y="185" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="15">JUnit · REST Assured</text>
+  <text x="64" y="211" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="15">WireMock · OpenAPI · Pact</text>
+  <text x="64" y="239" fill="#475569" font-family="Arial, Helvetica, sans-serif" font-size="13">Testcontainers for integration</text>
+
+  <line x1="290" y1="192" x2="355" y2="192" stroke="#475569" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="365" y="122" width="350" height="142" rx="14" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="387" y="155" fill="#14532d" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700">Spring Boot orders API</text>
+  <rect x="389" y="177" width="94" height="48" rx="8" fill="#ffffff"/>
+  <rect x="495" y="177" width="94" height="48" rx="8" fill="#ffffff"/>
+  <rect x="601" y="177" width="94" height="48" rx="8" fill="#ffffff"/>
+  <text x="436" y="207" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="14">Controller</text>
+  <text x="542" y="207" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="14">Service</text>
+  <text x="648" y="207" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="14">Repository</text>
+  <line x1="483" y1="201" x2="492" y2="201" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="589" y1="201" x2="598" y2="201" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="387" y="246" fill="#475569" font-family="Arial, Helvetica, sans-serif" font-size="13">Demo endpoints · validation · order logic</text>
+
+  <line x1="723" y1="192" x2="788" y2="192" stroke="#475569" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="798" y="122" width="280" height="142" rx="14" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="822" y="155" fill="#4c1d95" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700">PostgreSQL</text>
+  <text x="822" y="186" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="15">Persistence via Spring Data JPA</text>
+  <text x="822" y="212" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="15">Schema managed by Flyway</text>
+  <text x="822" y="239" fill="#475569" font-family="Arial, Helvetica, sans-serif" font-size="13">Docker Compose or Testcontainers</text>
+
+  <rect x="42" y="294" width="1036" height="44" rx="10" fill="#e2e8f0"/>
+  <text x="560" y="322" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600">Maven verification  ·  JaCoCo coverage  ·  Optional PIT mutation testing</text>
+</svg>
