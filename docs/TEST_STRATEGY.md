@@ -1,0 +1,27 @@
+# Test strategy
+
+## Test layers
+
+| Layer | Example | What it checks |
+|---|---|---|
+| API behavior | `OrderApiTest` | Success, missing credentials, role-based access, validation, not-found responses, and bounded GET retry behavior |
+| Schema contract | `OpenApiContractTest` | The actual response conforms to the OpenAPI definition |
+| Consumer contract | `OrdersConsumerPactTest` | The consumer's documented request/response expectation works against the Pact mock |
+| Provider contract | `OrdersProviderPactTest` | The provider fixture satisfies the checked-in consumer Pact |
+
+All examples are local and deterministic. They do not prove the behavior of a remote production service. When integrating a real application, point the client at a controlled test deployment and preserve the local tests as fast feedback.
+
+## Adding a case
+
+- Give each test one behavior and a descriptive name.
+- Prefer assertions on status and relevant response fields, not complete serialized response strings.
+- Use different credentials to distinguish authentication failures (`401`) from permission failures (`403`).
+- Retry only idempotent GETs for `500`, `502`, `503`, and `504` responses. Configure a maximum of 1-5 total attempts, including the first request; never retry POST requests. `OrderApiTest` checks transient GET recovery and that POST is attempted once.
+- For an API contract change, update the OpenAPI schema and consumer/provider Pact examples together.
+- Keep test tokens synthetic. Supply any real integration credentials through CI secrets and environment variables, never committed files.
+
+## Running and reviewing
+
+Run `mvn clean verify` from the repository root. Inspect Surefire reports under `target/surefire-reports/`; inspect the generated consumer Pact under `target/pacts/`. The provider verification reads the checked-in example under `src/test/resources/pacts/`.
+
+See [Configuration and security](CONFIGURATION_AND_SECURITY.md) for runtime settings and [Pact workflow and troubleshooting](PACT_AND_TROUBLESHOOTING.md) for contract-specific guidance.
