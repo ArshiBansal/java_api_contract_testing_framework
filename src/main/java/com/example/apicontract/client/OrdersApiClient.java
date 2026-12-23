@@ -5,6 +5,8 @@ import com.example.apicontract.model.CreateOrderRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.builder.RequestSpecBuilder;
+import io.restassured.config.HttpClientConfig;
+import io.restassured.config.RestAssuredConfig;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
@@ -16,14 +18,22 @@ public final class OrdersApiClient {
 
     private final RequestSpecification requestSpecification;
     private final int maxGetAttempts;
+    private final int initialRetryBackoffMillis;
+    private final int maxRetryBackoffMillis;
 
     public OrdersApiClient(TestConfig config) {
         this.maxGetAttempts = config.maxGetAttempts();
+        this.initialRetryBackoffMillis = config.initialRetryBackoffMillis();
+        this.maxRetryBackoffMillis = config.maxRetryBackoffMillis();
         this.requestSpecification = new RequestSpecBuilder()
                 .setBaseUri(config.baseUrl())
                 .setBasePath("/api/v1")
                 .setContentType(ContentType.JSON)
                 .setAccept(ContentType.JSON)
+                .setConfig(RestAssuredConfig.config().httpClient(
+                        HttpClientConfig.httpClientConfig()
+                                .setParam("http.connection.timeout", config.requestTimeoutMillis())
+                                .setParam("http.socket.timeout", config.requestTimeoutMillis())))
                 .build();
     }
 
@@ -35,6 +45,7 @@ public final class OrdersApiClient {
             if (!isRetryableServerResponse(response.statusCode()) || attempt >= maxGetAttempts) {
                 return response;
             }
+            sleepBeforeRetry(retryBackoffMillis(attempt));
         }
     }
 
@@ -61,5 +72,34 @@ public final class OrdersApiClient {
 
     private boolean isRetryableServerResponse(int statusCode) {
         return statusCode == 500 || statusCode == 502 || statusCode == 503 || statusCode == 504;
+    }
+
+    private long retryBackoffMillis(int attempt) {
+        return calculateRetryBackoffMillis(
+                attempt,
+                initialRetryBackoffMillis,
+                maxRetryBackoffMillis);
+    }
+
+    static long calculateRetryBackoffMillis(int attempt, int initialMillis, int maximumMillis) {
+        long delay = initialMillis;
+        for (int retry = 1; retry < attempt && delay < maximumMillis; retry++) {
+            delay = delay > maximumMillis / 2L
+                    ? maximumMillis
+                    : delay * 2;
+        }
+        return Math.min(delay, maximumMillis);
+    }
+
+    private void sleepBeforeRetry(long delayMillis) {
+        if (delayMillis == 0) {
+            return;
+        }
+        try {
+            Thread.sleep(delayMillis);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting before GET retry", exception);
+        }
     }
 }
