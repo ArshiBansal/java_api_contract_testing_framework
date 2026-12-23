@@ -1,6 +1,6 @@
 # Configuration and security
 
-## Runtime configuration
+## Test client configuration
 
 `TestConfig.fromSystem()` loads these values:
 
@@ -34,7 +34,7 @@ mvn test -Dtest.environment=staging -Dapi.baseUrl=https://api.example.test `
   -Dapi.getRetryInitialBackoffMillis=100 -Dapi.getRetryMaxBackoffMillis=500
 ```
 
-`ApiTestSupport` intentionally overrides the configured base URL with WireMock's ephemeral local URL. Thus the usual behavior tests stay isolated and deterministic even if a developer has set `API_BASE_URL`. To use the reusable client against a controlled test deployment, construct it with `TestConfig.fromSystem()` in an integration test that intentionally targets that deployment.
+`ApiTestSupport` intentionally overrides the configured base URL with WireMock's ephemeral local URL. The behavior tests stay isolated and deterministic even if `API_BASE_URL` is set.
 
 ## Retry behavior
 
@@ -44,10 +44,10 @@ The request timeout configures both connection establishment and socket-read tim
 
 ## Secrets and safe use
 
-- `demo-reader-token` and `demo-admin-token` are public synthetic values used only by local fixtures. They are not credentials and must not be used for a real service.
+- `demo-reader-token`, `demo-admin-token`, and the Compose database credentials are public synthetic values. They are not credentials and must not be used for a real service.
 - Never commit real tokens, passwords, private keys, or sensitive test data.
-- For a separately configured integration environment, inject secrets through a local environment variable or an approved CI secret store. Do not put secret values in `pom.xml`, committed test resources, command history, or test output.
-- Treat the URL passed to `api.baseUrl`/`API_BASE_URL` as a deliberate network target. The checked-in test suite avoids external calls by overriding it for the WireMock-backed API tests.
+- For a separately configured environment, inject secrets through an approved secret store or local environment variables. Do not place secret values in `pom.xml`, committed test resources, command history, or test output.
+- Treat the URL passed to `api.baseUrl`/`API_BASE_URL` as a deliberate network target. The checked-in behavior tests override it with WireMock and do not call a third-party API.
 - Keep integration environments authorized, isolated, and non-production unless explicitly approved for testing.
 
 This project demonstrates API testing patterns; it does not provide production-grade token storage, TLS policy, secret rotation, or identity management.

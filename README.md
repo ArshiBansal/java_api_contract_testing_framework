@@ -1,8 +1,8 @@
 # Java API Contract Testing Framework
 
-A Java 17 and Maven example project for testing a small orders API at several levels: REST behavior, OpenAPI schema validation, and consumer/provider contracts with Pact. API behavior tests use a local WireMock server; the provider contract test uses a small JDK HTTP server. The examples are intended to be runnable without a third-party API or real credentials.
+A Java 17/Maven learning project with a small Spring Boot orders API backed by PostgreSQL and a set of focused API-contract tests. The project keeps quick, deterministic WireMock tests and adds database-backed integration and provider-contract verification with Testcontainers.
 
-## What this project demonstrates
+## What it demonstrates
 
 - A reusable REST Assured client with shared JSON request defaults.
 - Positive and negative API checks, including authentication (`401`), authorization (`403`), validation (`400`), and not-found (`404`) examples.
@@ -14,21 +14,21 @@ A Java 17 and Maven example project for testing a small orders API at several le
 
 ## Prerequisites
 
-- JDK 17 or newer (`java -version`).
-- Maven 3.9 or newer (`mvn -version`).
-- Network access the first time Maven resolves dependencies declared in `pom.xml`.
+- JDK 17 or newer.
+- Maven 3.9 or newer.
+- Docker only for the integration-test profile or Docker Compose workflow below.
 
-There is no Maven wrapper in this repository. No JDK, Maven, or project dependency is installed by the project itself. Open the repository folder in VS Code to inspect and edit all source, fixtures, and docs; Java/Maven extensions are optional.
+Nothing is installed by the project. Open `jav_api_contract_testing_framework.code-workspace` (or this repository folder) in VS Code to inspect and edit the complete source, tests, documentation, and configuration; generated `target/` output is hidden from the Explorer and search. Java extensions are optional. There is no Maven wrapper.
 
-## Run the checks
+## Test
 
-Run from the repository root:
+The quick suite runs only the local WireMock, OpenAPI, client/configuration, and Pact consumer checks; it does not need Docker:
 
 ```powershell
-mvn clean verify
+mvn test
 ```
 
-Run one test class at a time:
+Run the full suite, including Testcontainers-backed API persistence tests and Pact provider verification:
 
 ```powershell
 mvn test -Dtest=OrderApiTest
@@ -41,7 +41,7 @@ mvn test -Dtest=OrdersProviderPactTest
 
 The tests start local services on available ports and do not call a third-party API. Maven writes compiled files and Surefire reports under `target/surefire-reports/` (ignored by Git). GitHub Actions uploads those reports as the `test-reports` artifact, including when tests fail. The consumer example writes a generated Pact under `target/pacts/`; provider verification reads the checked-in Pact resource described in [Pact workflow and troubleshooting](docs/PACT_AND_TROUBLESHOOTING.md).
 
-## Configuration at a glance
+The CI workflow runs the style and whitespace checks plus the full test suite on Java 17 and 21. Check Java style locally with `mvn checkstyle:check`; violations fail the build.
 
 | Setting | System property (takes precedence) | Environment variable | Default |
 |---|---|---|---|
@@ -52,7 +52,7 @@ The tests start local services on available ports and do not call a third-party 
 | Initial GET retry backoff (milliseconds) | `api.getRetryInitialBackoffMillis` | `API_GET_RETRY_INITIAL_BACKOFF_MILLIS` | `100` |
 | Maximum GET retry backoff (milliseconds) | `api.getRetryMaxBackoffMillis` | `API_GET_RETRY_MAX_BACKOFF_MILLIS` | `1000` |
 
-For example:
+Build and start the API and database with Docker Compose:
 
 ```powershell
 mvn test -Dtest.environment=staging -Dapi.baseUrl=https://api.example.test `
@@ -62,9 +62,15 @@ mvn test -Dtest.environment=staging -Dapi.baseUrl=https://api.example.test `
 
 System properties take precedence over matching environment variables. The API behavior tests deliberately replace the configured base URL with their local WireMock URL. The settings are available for the reusable client when adapting it to another controlled environment. See [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) for precedence, validation, retry details, and secrets guidance.
 
-## Project map
+```powershell
+curl.exe -H "Authorization: Bearer demo-reader-token" http://localhost:8089/api/v1/orders/1001
+curl.exe -X POST http://localhost:8089/api/v1/orders `
+  -H "Authorization: Bearer demo-admin-token" `
+  -H "Content-Type: application/json" `
+  -d '{"sku":"BOOK-1","quantity":2}'
+```
 
-Every meaningful project file is listed below; generated `target/` output and Git internals are excluded.
+The database volume persists local data between container restarts. Stop the services with `docker compose down`. These credentials are for this local example only; do not use them in a real environment.
 
 ```text
 .
@@ -112,17 +118,24 @@ Every meaningful project file is listed below; generated `target/` output and Gi
 └── README.md                                           # Project overview and entry point
 ```
 
-## Documentation
+| Setting | System property | Environment variable | Default |
+|---|---|---|---|
+| Environment label | `test.environment` | — | `local` |
+| API base URL | `api.baseUrl` | `API_BASE_URL` | `http://localhost:8089` |
+| Maximum total GET attempts | `api.getMaxAttempts` | `API_GET_MAX_ATTEMPTS` | `3` (allowed: `1`-`5`) |
+| Connect/read timeout (milliseconds) | `api.requestTimeoutMillis` | `API_REQUEST_TIMEOUT_MILLIS` | `2000` |
+| Initial GET retry backoff (milliseconds) | `api.getRetryInitialBackoffMillis` | `API_GET_RETRY_INITIAL_BACKOFF_MILLIS` | `100` |
+| Maximum GET retry backoff (milliseconds) | `api.getRetryMaxBackoffMillis` | `API_GET_RETRY_MAX_BACKOFF_MILLIS` | `1000` |
 
-- [Architecture](docs/ARCHITECTURE.md) — request path, local fixtures, contract checks, and extension points.
-- [Test strategy](docs/TEST_STRATEGY.md) — coverage layers and guidance for adding behavior.
-- [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) — property sources, retry semantics, and safe secret handling.
-- [Pact workflow and troubleshooting](docs/PACT_AND_TROUBLESHOOTING.md) — consumer/provider contract flow and local diagnostics.
+Only idempotent GET calls retry `500`, `502`, `503`, or `504` responses, with bounded exponential delay. POST is sent once. Timeouts and other transport exceptions are not retried. See [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) for validation and safe-use details.
 
-## Scope and limitations
+## Project map
 
 This is a test-framework example, not a production orders service. WireMock and the JDK provider fixture return predetermined responses; they do not implement persistence, real identity verification, authorization policy, or production business logic. A passing local test verifies the example fixture and test wiring, not a remote API or deployment. The bearer tokens are synthetic fixture values. The client does not retry transport exceptions/timeouts or non-listed status codes. See [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) for timeout and backoff behavior.
 
-## Extending the example
+## Further reading
 
-Start with the relevant existing client, test, fixture, and contract files in the tree. Keep behavior deterministic, add one focused test per new behavior, and update the OpenAPI definition and Pact example whenever the demonstrated API contract changes. Use synthetic values in local tests; configure credentials only for a separately controlled integration environment. See the [architecture](docs/ARCHITECTURE.md), [test strategy](docs/TEST_STRATEGY.md), [configuration/security guide](docs/CONFIGURATION_AND_SECURITY.md), and [Pact/troubleshooting guide](docs/PACT_AND_TROUBLESHOOTING.md) before extending those areas.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Test strategy](docs/TEST_STRATEGY.md)
+- [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md)
+- [Pact workflow and troubleshooting](docs/PACT_AND_TROUBLESHOOTING.md)

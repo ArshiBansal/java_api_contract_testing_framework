@@ -1,16 +1,16 @@
 # Architecture
 
-## Request path
+## Application request path
 
 ```text
-JUnit 5 test
-    -> OrdersApiClient
-        -> REST Assured request specification
-            -> local WireMock fixture (API tests)
-            -> Pact mock server (consumer test)
+HTTP request
+    -> OrdersController (demo bearer-token authorization and input validation)
+        -> OrderService (demo price calculation)
+            -> OrderRepository (Spring Data JPA)
+                -> PostgreSQL (schema managed by Flyway)
 ```
 
-The API tests own a dynamic-port WireMock server per test class. Shared setup resets and re-registers the small set of deterministic route mappings before each test. The tests use synthetic bearer tokens and validate observable HTTP responses rather than calling an external service.
+The application is a small, single-service Spring Boot API. It supports `GET /api/v1/orders/{orderId}` for reader tokens and `POST /api/v1/orders` for administrator tokens. The checked-in demo tokens are synthetic examples, not an identity system. A created item is persisted in PostgreSQL; the sample uses a fixed USD unit price so tests can assert predictable totals.
 
 `TestConfig` reads the environment label, base URL, maximum GET attempts, request timeout, and bounded retry-backoff settings from system properties/environment variables. System properties take precedence. `OrdersApiClient` accepts this configuration and centralizes common JSON headers, API paths, connection/read timeouts, and retry behavior, keeping test cases focused on behavior.
 
@@ -24,12 +24,12 @@ The client retries only `GET /orders/{orderId}` responses with status `500`, `50
 
 The checked-in Pact fixture and consumer DSL represent the same GET and create-order requests and responses. Review both when changing a demonstrated interaction.
 
-For the generation/verification sequence and local Pact troubleshooting, see [Pact workflow and troubleshooting](PACT_AND_TROUBLESHOOTING.md).
+For the Maven test commands and Pact troubleshooting, see [Pact workflow and troubleshooting](PACT_AND_TROUBLESHOOTING.md).
 
-## Extending the framework
+## Extending the project
 
-1. Add API behavior through `OrdersApiClient` or a focused client for a new resource.
-2. Keep reusable request/response data in `model`.
-3. Add deterministic local mappings and focused cases for success and failure behavior.
-4. Update the OpenAPI definition and Pact interactions when the contract changes.
-5. Keep real environment credentials outside source control and provide them through a secure CI secret or local environment variable when needed.
+1. Add focused API behavior through the controller/service and keep persistence behind the repository.
+2. Add Flyway migrations for schema changes; do not rely on Hibernate auto-DDL.
+3. Keep deterministic WireMock tests for quick feedback and add Testcontainers coverage for database behavior.
+4. Update the OpenAPI definition and both Pact representations when the contract changes.
+5. Keep real environment credentials outside source control and inject them through an approved secret mechanism.

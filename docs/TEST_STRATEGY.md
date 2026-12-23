@@ -10,9 +10,9 @@
 | Consumer contract | `OrdersConsumerPactTest` | GET and create-order expectations work against the Pact mock |
 | Provider contract | `OrdersProviderPactTest` | The provider fixture satisfies the checked-in GET and create-order Pact interactions |
 
-All examples are local and deterministic. They do not prove the behavior of a remote production service. When integrating a real application, point the client at a controlled test deployment and preserve the local tests as fast feedback.
+WireMock and Pact consumer tests are local and deterministic. The integration profile starts a disposable PostgreSQL container and verifies the actual service and Flyway schema. These examples do not prove the behavior of a remote production service.
 
-## Adding a case
+## Adding useful cases
 
 - Give each test one behavior and a descriptive name.
 - Prefer assertions on status and relevant response fields, not complete serialized response strings.
