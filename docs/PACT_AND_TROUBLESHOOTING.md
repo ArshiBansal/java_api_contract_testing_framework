@@ -4,11 +4,11 @@
 
 There are two complementary examples:
 
-1. `OrdersConsumerPactTest` describes the consumer's expected `GET /api/v1/orders/1001` request and response in a Pact DSL interaction. JUnit runs the consumer call against Pact's local mock server.
+1. `OrdersConsumerPactTest` describes the consumer's expected `GET /api/v1/orders/1001` and `POST /api/v1/orders` interactions in Pact DSL. JUnit runs each consumer call against Pact's local mock server.
 2. The consumer test writes a generated Pact beneath `target/pacts/` (the output directory is configured in `pom.xml`).
-3. `OrdersProviderPactTest` loads the representative Pact resource under `src/test/resources/pacts/` and verifies it against `LocalOrdersProvider`, an in-process JDK HTTP server.
+3. `OrdersProviderPactTest` loads the representative Pact resource under `src/test/resources/pacts/` and verifies the GET and create-order interactions against `LocalOrdersProvider`, an in-process JDK HTTP server.
 
-The checked-in JSON Pact makes the provider verification reproducible from a clean checkout. Keep its provider/consumer names, interaction, request, response, and provider state consistent with `OrdersConsumerPactTest`. If the example interaction changes, update the DSL and the checked-in fixture together.
+The checked-in JSON Pact makes the provider verification reproducible from a clean checkout. Keep its provider/consumer names, interactions, requests, responses, and provider states consistent with `OrdersConsumerPactTest`. If an example interaction changes, update the DSL and checked-in fixture together.
 
 Run the examples independently:
 
@@ -35,7 +35,7 @@ The WireMock and Pact provider fixtures bind to ephemeral ports. If the OS canno
 
 ### `TestConfig` rejects a setting
 
-Check for an absolute base URL such as `https://api.example.test`, and check that `api.getMaxAttempts`/`API_GET_MAX_ATTEMPTS` is an integer from `1` through `5`. A system property overrides the corresponding environment variable.
+Check for an absolute base URL such as `https://api.example.test`, and check that `api.getMaxAttempts`/`API_GET_MAX_ATTEMPTS` is an integer from `1` through `5`. `api.requestTimeoutMillis`/`API_REQUEST_TIMEOUT_MILLIS` must be positive. Backoff values must be non-negative, and the maximum must not be less than the initial delay. A system property overrides the corresponding environment variable.
 
 ### Provider verification cannot find a Pact
 
@@ -47,4 +47,4 @@ Compare the response emitted by the WireMock mapping in `ApiTestSupport` with `s
 
 ### Inspect test reports
 
-Surefire reports are generated under `target/surefire-reports/`. For a failing test, inspect its report and the Maven output for the first assertion or setup error. `target/` is generated output and is excluded from Git.
+Surefire XML and text reports are generated under `target/surefire-reports/`. In GitHub Actions, download the `test-reports` artifact from the workflow run; it is uploaded even if verification fails and retained for seven days. For a failing test, inspect its report and the Maven output for the first assertion or setup error. `target/` is generated output and is excluded from Git.

@@ -6,7 +6,8 @@ A Java 17 and Maven example project for testing a small orders API at several le
 
 - A reusable REST Assured client with shared JSON request defaults.
 - Positive and negative API checks, including authentication (`401`), authorization (`403`), validation (`400`), and not-found (`404`) examples.
-- Bounded retries for idempotent GET calls only: HTTP `500`, `502`, `503`, and `504` responses can be retried up to a configurable total-attempt limit. POST is never retried.
+- Bounded exponential retries for idempotent GET calls only: HTTP `500`, `502`, `503`, and `504` responses can be retried up to a configurable total-attempt limit. POST is never retried.
+- Configurable connect/read request timeouts and retry backoff bounds.
 - OpenAPI 3 validation against a checked-in API definition.
 - Pact consumer interaction generation and provider verification.
 - Deterministic local fixtures, environment configuration, and a GitHub Actions Maven verification workflow.
@@ -32,11 +33,13 @@ Run one test class at a time:
 ```powershell
 mvn test -Dtest=OrderApiTest
 mvn test -Dtest=OpenApiContractTest
+mvn test -Dtest=OrdersApiClientTest
+mvn test -Dtest=TestConfigTest
 mvn test -Dtest=OrdersConsumerPactTest
 mvn test -Dtest=OrdersProviderPactTest
 ```
 
-The tests start local services on available ports and do not call a third-party API. Maven writes compiled files and reports under `target/` (ignored by Git). The consumer example writes a generated Pact under `target/pacts/`; provider verification reads the checked-in Pact resource described in [Pact workflow and troubleshooting](docs/PACT_AND_TROUBLESHOOTING.md).
+The tests start local services on available ports and do not call a third-party API. Maven writes compiled files and Surefire reports under `target/surefire-reports/` (ignored by Git). GitHub Actions uploads those reports as the `test-reports` artifact, including when tests fail. The consumer example writes a generated Pact under `target/pacts/`; provider verification reads the checked-in Pact resource described in [Pact workflow and troubleshooting](docs/PACT_AND_TROUBLESHOOTING.md).
 
 ## Configuration at a glance
 
@@ -45,14 +48,19 @@ The tests start local services on available ports and do not call a third-party 
 | Environment label | `test.environment` | — | `local` |
 | API base URL | `api.baseUrl` | `API_BASE_URL` | `http://localhost:8089` |
 | Maximum total GET attempts | `api.getMaxAttempts` | `API_GET_MAX_ATTEMPTS` | `3` (allowed: `1`-`5`) |
+| Connect/read timeout (milliseconds) | `api.requestTimeoutMillis` | `API_REQUEST_TIMEOUT_MILLIS` | `2000` |
+| Initial GET retry backoff (milliseconds) | `api.getRetryInitialBackoffMillis` | `API_GET_RETRY_INITIAL_BACKOFF_MILLIS` | `100` |
+| Maximum GET retry backoff (milliseconds) | `api.getRetryMaxBackoffMillis` | `API_GET_RETRY_MAX_BACKOFF_MILLIS` | `1000` |
 
 For example:
 
 ```powershell
-mvn test -Dtest.environment=staging -Dapi.baseUrl=https://api.example.test -Dapi.getMaxAttempts=2
+mvn test -Dtest.environment=staging -Dapi.baseUrl=https://api.example.test `
+  -Dapi.getMaxAttempts=2 -Dapi.requestTimeoutMillis=1500 `
+  -Dapi.getRetryInitialBackoffMillis=100 -Dapi.getRetryMaxBackoffMillis=500
 ```
 
-The API behavior tests deliberately replace the configured base URL with their local WireMock URL. The settings are available for the reusable client when adapting it to another controlled environment. See [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) for precedence, validation, retry details, and secrets guidance.
+System properties take precedence over matching environment variables. The API behavior tests deliberately replace the configured base URL with their local WireMock URL. The settings are available for the reusable client when adapting it to another controlled environment. See [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) for precedence, validation, retry details, and secrets guidance.
 
 ## Project map
 
@@ -73,15 +81,19 @@ Every meaningful project file is listed below; generated `target/` output and Gi
 │   │   ├── client/
 │   │   │   └── OrdersApiClient.java                    # Reusable REST Assured API client
 │   │   ├── config/
-│   │   │   └── TestConfig.java                         # Environment, URL, and GET retry config
+│   │       │   └── TestConfig.java                         # Environment, URL, timeout, and retry config
 │   │   └── model/
 │   │       ├── CreateOrderRequest.java                 # Create-order DTO
 │   │       └── OrderResponse.java                      # Order response DTO
 │   └── test/
 │       ├── java/com/example/apicontract/
+│       │   ├── client/
+│       │   │   └── OrdersApiClientTest.java            # Retry backoff boundary cases
 │       │   ├── api/
 │       │   │   ├── OpenApiContractTest.java            # Runtime OpenAPI response validation
 │       │   │   └── OrderApiTest.java                   # API behavior and GET/POST retry cases
+│   │       ├── config/
+│   │       │   └── TestConfigTest.java                 # Configuration parsing and validation
 │       │   ├── contract/
 │       │   │   ├── OrdersConsumerPactTest.java         # Consumer interaction and Pact generation
 │       │   │   └── OrdersProviderPactTest.java         # Verification of the checked-in Pact
@@ -109,7 +121,7 @@ Every meaningful project file is listed below; generated `target/` output and Gi
 
 ## Scope and limitations
 
-This is a test-framework example, not a production orders service. WireMock and the JDK provider fixture return predetermined responses; they do not implement persistence, real identity verification, authorization policy, or production business logic. A passing local test verifies the example fixture and test wiring, not a remote API or deployment. The bearer tokens are synthetic fixture values. The client does not retry transport exceptions or non-listed status codes, and its GET retry loop currently has no backoff.
+This is a test-framework example, not a production orders service. WireMock and the JDK provider fixture return predetermined responses; they do not implement persistence, real identity verification, authorization policy, or production business logic. A passing local test verifies the example fixture and test wiring, not a remote API or deployment. The bearer tokens are synthetic fixture values. The client does not retry transport exceptions/timeouts or non-listed status codes. See [Configuration and security](docs/CONFIGURATION_AND_SECURITY.md) for timeout and backoff behavior.
 
 ## Extending the example
 
