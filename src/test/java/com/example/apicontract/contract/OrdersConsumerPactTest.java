@@ -52,7 +52,7 @@ class OrdersConsumerPactTest {
                                                 "Content-Type", "application/json"))
                                         .body(new PactDslJsonBody()
                                                 .stringValue("sku", "BOOK-1")
-                                                .integerValue("quantity", 2)))
+                                                .integerType("quantity", 2)))
                                 .willRespondWith(response -> response
                                         .status(201)
                                         .headers(Map.of("Content-Type", "application/json"))
