@@ -32,6 +32,38 @@
           "currency": "USD"
         }
       }
+    },
+    {
+      "description": "a request to create an order",
+      "providerStates": [
+        {
+          "name": "an order can be created"
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/orders",
+        "headers": {
+          "Authorization": "Bearer demo-admin-token",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "sku": "BOOK-1",
+          "quantity": 2
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "id": 2001,
+          "status": "CREATED",
+          "total": 25.0,
+          "currency": "USD"
+        }
+      }
     }
   ],
   "metadata": {

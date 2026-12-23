@@ -55,14 +55,26 @@ public abstract class ApiTestSupport {
                 .withHeader("Authorization", equalTo("Bearer " + READER_TOKEN))
                 .willReturn(aResponse().withStatus(404).withHeader("Content-Type", "application/json")
                         .withBody("{\"error\":\"order_not_found\"}")));
+        wireMockServer.stubFor(get(urlEqualTo("/api/v1/orders/invalid"))
+                .atPriority(1)
+                .withHeader("Authorization", equalTo("Bearer " + READER_TOKEN))
+                .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"invalid_order_id\"}")));
+        wireMockServer.stubFor(get(urlEqualTo("/api/v1/orders/1001"))
+                .atPriority(2)
+                .withHeader("Authorization", equalTo("Bearer " + ADMIN_TOKEN))
+                .willReturn(aResponse().withStatus(403).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"insufficient_permissions\"}")));
         wireMockServer.stubFor(get(urlPathMatching("/api/v1/orders/.*"))
                 .atPriority(5)
                 .withHeader("Authorization", absent())
-                .willReturn(aResponse().withStatus(401)));
+                .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"unauthorized\"}")));
         wireMockServer.stubFor(get(urlPathMatching("/api/v1/orders/.*"))
                 .atPriority(5)
                 .withHeader("Authorization", matching("Bearer (?!demo-reader-token$).+"))
-                .willReturn(aResponse().withStatus(401)));
+                .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"unauthorized\"}")));
 
         wireMockServer.stubFor(post(urlEqualTo("/api/v1/orders"))
                 .atPriority(1)
@@ -74,20 +86,31 @@ public abstract class ApiTestSupport {
         wireMockServer.stubFor(post(urlEqualTo("/api/v1/orders"))
                 .atPriority(2)
                 .withHeader("Authorization", equalTo("Bearer " + READER_TOKEN))
-                .willReturn(aResponse().withStatus(403)));
+                .willReturn(aResponse().withStatus(403).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"insufficient_permissions\"}")));
         wireMockServer.stubFor(post(urlEqualTo("/api/v1/orders"))
                 .atPriority(3)
                 .withHeader("Authorization", equalTo("Bearer " + ADMIN_TOKEN))
+                .withRequestBody(matchingJsonPath("$.sku", equalTo("")))
+                .withRequestBody(matchingJsonPath("$.quantity", equalTo("0")))
                 .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
                         .withBody("{\"error\":\"invalid_order\"}")));
+        wireMockServer.stubFor(post(urlEqualTo("/api/v1/orders"))
+                .atPriority(3)
+                .withHeader("Authorization", equalTo("Bearer " + ADMIN_TOKEN))
+                .withRequestBody(matchingJsonPath("$.sku", equalTo("REJECT-1")))
+                .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"order_rejected\"}")));
         wireMockServer.stubFor(post(urlPathEqualTo("/api/v1/orders"))
                 .atPriority(5)
                 .withHeader("Authorization", absent())
-                .willReturn(aResponse().withStatus(401)));
+                .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"unauthorized\"}")));
         wireMockServer.stubFor(post(urlPathEqualTo("/api/v1/orders"))
                 .atPriority(5)
                 .withHeader("Authorization", matching("Bearer (?!demo-admin-token$|demo-reader-token$).+"))
-                .willReturn(aResponse().withStatus(401)));
+                .willReturn(aResponse().withStatus(401).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":\"unauthorized\"}")));
 
         ordersApi = new OrdersApiClient(
                 TestConfig.fromSystem().withBaseUrl(apiBaseUrl()));
