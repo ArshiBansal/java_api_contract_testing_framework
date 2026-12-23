@@ -8,6 +8,8 @@ import com.example.apicontract.support.ApiTestSupport;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -21,6 +23,7 @@ import static io.restassured.mapper.ObjectMapperType.JACKSON_2;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class OrderApiTest extends ApiTestSupport {
 
@@ -68,13 +71,24 @@ class OrderApiTest extends ApiTestSupport {
     }
 
     @Test
-    void getRetriesTransientServerResponseAndReturnsRecovery() {
-        String scenario = "order service recovers";
+    void malformedOrderIdIsRejected() {
+        assertEquals(400, ordersApi.getOrder("invalid", READER_TOKEN).statusCode());
+    }
+
+    @Test
+    void administratorCannotReadOrders() {
+        assertEquals(403, ordersApi.getOrder("1001", ADMIN_TOKEN).statusCode());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {500, 502, 503, 504})
+    void getRetriesTransientServerResponsesAndReturnsRecovery(int statusCode) {
+        String scenario = "order service recovers from " + statusCode;
         String path = "/api/v1/orders/1002";
         wireMock().stubFor(get(urlEqualTo(path))
                 .inScenario(scenario)
                 .whenScenarioStateIs(Scenario.STARTED)
-                .willReturn(aResponse().withStatus(503))
+                .willReturn(aResponse().withStatus(statusCode))
                 .willSetStateTo("recovered"));
         wireMock().stubFor(get(urlEqualTo(path))
                 .inScenario(scenario)
@@ -85,11 +99,46 @@ class OrderApiTest extends ApiTestSupport {
         OrdersApiClient client = new OrdersApiClient(
                 TestConfig.fromSystem()
                         .withBaseUrl(apiBaseUrl())
-                        .withMaxGetAttempts(2));
+                        .withMaxGetAttempts(2)
+                        .withRetryBackoffMillis(0, 0));
         Response response = client.getOrder("1002", READER_TOKEN);
 
         assertEquals(200, response.statusCode());
         wireMock().verify(2, getRequestedFor(urlEqualTo(path)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {500, 502, 503, 504})
+    void getReturnsTheLastTransientResponseAfterExhaustingAttempts(int statusCode) {
+        String path = "/api/v1/orders/1003";
+        wireMock().stubFor(get(urlEqualTo(path)).willReturn(aResponse().withStatus(statusCode)));
+
+        OrdersApiClient client = new OrdersApiClient(
+                TestConfig.fromSystem()
+                        .withBaseUrl(apiBaseUrl())
+                        .withMaxGetAttempts(2)
+                        .withRetryBackoffMillis(0, 0));
+        Response response = client.getOrder("1003", READER_TOKEN);
+
+        assertEquals(statusCode, response.statusCode());
+        wireMock().verify(2, getRequestedFor(urlEqualTo(path)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 401, 403, 404})
+    void getDoesNotRetryNonRetryableResponses(int statusCode) {
+        String path = "/api/v1/orders/1004";
+        wireMock().stubFor(get(urlEqualTo(path)).willReturn(aResponse().withStatus(statusCode)));
+
+        OrdersApiClient client = new OrdersApiClient(
+                TestConfig.fromSystem()
+                        .withBaseUrl(apiBaseUrl())
+                        .withMaxGetAttempts(3)
+                        .withRetryBackoffMillis(0, 0));
+        Response response = client.getOrder("1004", READER_TOKEN);
+
+        assertEquals(statusCode, response.statusCode());
+        wireMock().verify(1, getRequestedFor(urlEqualTo(path)));
     }
 
     @Test
@@ -104,5 +153,20 @@ class OrderApiTest extends ApiTestSupport {
 
         assertEquals(503, response.statusCode());
         wireMock().verify(1, postRequestedFor(urlEqualTo("/api/v1/orders")));
+    }
+
+    @Test
+    void getStopsWhenRequestTimesOut() {
+        String path = "/api/v1/orders/1005";
+        wireMock().stubFor(get(urlEqualTo(path))
+                .willReturn(aResponse().withStatus(200).withFixedDelay(300)));
+        OrdersApiClient client = new OrdersApiClient(
+                TestConfig.fromSystem()
+                        .withBaseUrl(apiBaseUrl())
+                        .withRequestTimeoutMillis(50)
+                        .withRetryBackoffMillis(0, 0));
+
+        assertThrows(RuntimeException.class, () -> client.getOrder("1005", READER_TOKEN));
+        wireMock().verify(1, getRequestedFor(urlEqualTo(path)));
     }
 }

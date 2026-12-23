@@ -40,6 +40,10 @@ class OrdersProviderPactTest {
     void anOrderExists() {
     }
 
+    @State("an order can be created")
+    void anOrderCanBeCreated() {
+    }
+
     @TestTemplate
     @ExtendWith(PactVerificationInvocationContextProvider.class)
     void verifyPact(PactVerificationContext context) {
