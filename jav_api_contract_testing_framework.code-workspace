@@ -1,0 +1,15 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/target": true
+    },
+    "search.exclude": {
+      "**/target": true
+    }
+  }
+}
