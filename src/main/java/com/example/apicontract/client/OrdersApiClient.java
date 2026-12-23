@@ -11,6 +11,8 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 
+import java.net.SocketTimeoutException;
+
 import static io.restassured.RestAssured.given;
 
 public final class OrdersApiClient {
@@ -39,9 +41,28 @@ public final class OrdersApiClient {
 
     public Response getOrder(String orderId, String bearerToken) {
         for (int attempt = 1; ; attempt++) {
-            Response response = request(bearerToken)
-                    .when()
-                    .get("/orders/{orderId}", orderId);
+            Response response;
+            try {
+                response = request(bearerToken)
+                        .when()
+                        .get("/orders/{orderId}", orderId);
+            } catch (Exception exception) {
+                Throwable cause = exception;
+                while (cause != null) {
+                    if (cause instanceof SocketTimeoutException) {
+                        throw new IllegalStateException(
+                                "GET request for order " + orderId + " timed out",
+                                exception);
+                    }
+                    cause = cause.getCause();
+                }
+                if (exception instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                }
+                throw new IllegalStateException(
+                        "GET request for order " + orderId + " failed",
+                        exception);
+            }
             if (!isRetryableServerResponse(response.statusCode()) || attempt >= maxGetAttempts) {
                 return response;
             }
