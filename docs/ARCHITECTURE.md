@@ -12,29 +12,17 @@ HTTP request
 
 The application is a small, single-service Spring Boot API. It supports `GET /api/v1/orders/{orderId}` for reader tokens and `POST /api/v1/orders` for administrator tokens. The checked-in demo tokens are synthetic examples, not an identity system. A created item is persisted in PostgreSQL; the sample uses a fixed USD unit price so tests can assert predictable totals.
 
-The Flyway migration in `src/main/resources/db/migration` owns the schema, and Hibernate validates that schema at startup rather than creating tables implicitly. Local Compose uses a named database volume. Integration tests use an isolated PostgreSQL Testcontainer and a random HTTP port.
+`TestConfig` reads the environment label, base URL, maximum GET attempts, request timeout, and bounded retry-backoff settings from system properties/environment variables. System properties take precedence. `OrdersApiClient` accepts this configuration and centralizes common JSON headers, API paths, connection/read timeouts, and retry behavior, keeping test cases focused on behavior.
 
-## Test request path
-
-```text
-JUnit 5 tests
-    -> REST Assured
-        -> WireMock (fast API behavior and OpenAPI checks)
-        -> Pact mock server (consumer contract)
-        -> Spring Boot API + PostgreSQL Testcontainer (provider contract/integration)
-```
-
-The WireMock suite owns a dynamic-port server per test class and resets its deterministic mappings for each test. It remains fast and independent of Docker. The optional `integration-tests` Maven profile runs `OrdersApiIntegrationIT` and `OrdersProviderPactIT` against the real Spring application and disposable databases.
-
-`TestConfig` reads the environment label, base URL, maximum GET attempts, request timeout, and bounded retry-backoff settings from system properties/environment variables. System properties take precedence. `OrdersApiClient` centralizes JSON headers, API paths, connection/read timeouts, and retry behavior. It retries only `GET /orders/{orderId}` responses with status `500`, `502`, `503`, or `504`; exponential delays are bounded by configuration. POST, transport exceptions, and timeouts are not retried.
+The client retries only `GET /orders/{orderId}` responses with status `500`, `502`, `503`, or `504`. The configured count includes the initial attempt and is capped at five. Delays grow exponentially from the initial backoff to its configured maximum. Other responses are returned immediately; POST is never retried. Connection/read timeout and other transport exceptions are not retried. See [Configuration and security](CONFIGURATION_AND_SECURITY.md) for setting names and safe-use notes.
 
 ## Contract checks
 
-- `OpenApiContractTest` validates representative successful and error responses from deterministic WireMock routes against `src/test/resources/openapi/orders-api.yaml`.
-- `OrdersConsumerPactTest` exercises consumer expectations against Pact's mock server.
-- `OrdersProviderPactIT` verifies the checked-in Pact against the real Spring Boot provider, with provider states arranged in the Testcontainers PostgreSQL database.
+- `OpenApiContractTest` attaches the OpenAPI validator to a real REST Assured request. The schema is kept in `src/test/resources/openapi/orders-api.yaml`.
+- `OrdersConsumerPactTest` describes GET and create-order interactions and exercises them against Pact's mock server.
+- `OrdersProviderPactTest` verifies the checked-in sample GET and POST Pact interactions against `LocalOrdersProvider`, a minimal JDK HTTP server fixture. The fixture exists only to make the provider example reproducible; it is not an application server.
 
-The checked-in Pact fixture and consumer DSL represent the same GET and create-order interactions. Review both when changing a demonstrated interaction.
+The checked-in Pact fixture and consumer DSL represent the same GET and create-order requests and responses. Review both when changing a demonstrated interaction.
 
 For the Maven test commands and Pact troubleshooting, see [Pact workflow and troubleshooting](PACT_AND_TROUBLESHOOTING.md).
 

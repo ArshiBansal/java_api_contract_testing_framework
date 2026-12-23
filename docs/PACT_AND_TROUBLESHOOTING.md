@@ -6,9 +6,11 @@
 2. The consumer test writes generated Pact files beneath `target/pacts/` (the output directory is configured in `pom.xml`).
 3. `OrdersProviderPactIT` loads the checked-in Pact under `src/test/resources/pacts/` and verifies it against the actual Spring Boot API. Provider states seed or clear the PostgreSQL Testcontainer database so interactions stay repeatable.
 
-The checked-in JSON Pact and consumer DSL represent the same GET and create-order requests and responses. Keep provider/consumer names, interactions, request/response shapes, and provider states consistent when changing the demonstrated contract.
+1. `OrdersConsumerPactTest` describes the consumer's expected `GET /api/v1/orders/1001` and `POST /api/v1/orders` interactions in Pact DSL. JUnit runs each consumer call against Pact's local mock server.
+2. The consumer test writes a generated Pact beneath `target/pacts/` (the output directory is configured in `pom.xml`).
+3. `OrdersProviderPactTest` loads the representative Pact resource under `src/test/resources/pacts/` and verifies the GET and create-order interactions against `LocalOrdersProvider`, an in-process JDK HTTP server.
 
-## Optional Pact Broker in CI
+The checked-in JSON Pact makes the provider verification reproducible from a clean checkout. Keep its provider/consumer names, interactions, requests, responses, and provider states consistent with `OrdersConsumerPactTest`. If an example interaction changes, update the DSL and checked-in fixture together.
 
 The default workflow is self-contained: it verifies the checked-in provider Pact and does not require a Broker or credentials. To connect an approved Broker, add a separate publishing/verification stage that uses generated consumer contracts from `target/pacts/` and supplies the Broker URL, token, consumer version, and branch through protected CI configuration. Keep that stage conditional so ordinary pull requests remain runnable without Broker secrets. This repository does not include Broker coordinates or credentials.
 
@@ -46,7 +48,7 @@ The WireMock tests and Spring Boot provider bind to ephemeral ports. The API's c
 
 ### `TestConfig` rejects a setting
 
-Check for an absolute base URL such as `https://api.example.test`; `api.getMaxAttempts`/`API_GET_MAX_ATTEMPTS` must be an integer from `1` through `5`. Request timeouts must be positive, backoff values non-negative, and the maximum backoff at least the initial delay. A system property overrides the corresponding environment variable.
+Check for an absolute base URL such as `https://api.example.test`, and check that `api.getMaxAttempts`/`API_GET_MAX_ATTEMPTS` is an integer from `1` through `5`. `api.requestTimeoutMillis`/`API_REQUEST_TIMEOUT_MILLIS` must be positive. Backoff values must be non-negative, and the maximum must not be less than the initial delay. A system property overrides the corresponding environment variable.
 
 ### Provider verification cannot find a Pact or start
 
@@ -58,4 +60,4 @@ Compare the response emitted by `ApiTestSupport` with `src/test/resources/openap
 
 ### Inspect test reports
 
-Surefire reports are under `target/surefire-reports/` and Failsafe reports under `target/failsafe-reports/`. GitHub Actions uploads both directories as the `test-reports` artifact, including when tests fail, and retains them for seven days. `target/` is generated output and is excluded from Git.
+Surefire XML and text reports are generated under `target/surefire-reports/`. In GitHub Actions, download the `test-reports` artifact from the workflow run; it is uploaded even if verification fails and retained for seven days. For a failing test, inspect its report and the Maven output for the first assertion or setup error. `target/` is generated output and is excluded from Git.

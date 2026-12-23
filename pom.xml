@@ -20,7 +20,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>17</maven.compiler.release>
-        <junit.version>5.11.4</junit.version>
+        <junit-jupiter.version>5.11.4</junit-jupiter.version>
         <rest-assured.version>5.5.0</rest-assured.version>
         <wiremock.version>3.10.0</wiremock.version>
         <swagger-validator.version>2.44.9</swagger-validator.version>
@@ -74,7 +74,7 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
+            <version>${junit-jupiter.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -165,10 +165,6 @@
                         <pact.rootDir>${project.build.directory}/pacts</pact.rootDir>
                     </systemPropertyVariables>
                 </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
         </plugins>
     </build>

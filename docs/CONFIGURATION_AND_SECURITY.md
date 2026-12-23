@@ -9,9 +9,9 @@
 | Environment label | `test.environment` | — | `local` |
 | API base URL | `api.baseUrl` | `API_BASE_URL` | `http://localhost:8089` |
 | Maximum total GET attempts | `api.getMaxAttempts` | `API_GET_MAX_ATTEMPTS` | `3` |
-| Connect/read timeout (milliseconds) | `api.requestTimeoutMillis` | `API_REQUEST_TIMEOUT_MILLIS` | `2000` |
-| Initial GET retry backoff (milliseconds) | `api.getRetryInitialBackoffMillis` | `API_GET_RETRY_INITIAL_BACKOFF_MILLIS` | `100` |
-| Maximum GET retry backoff (milliseconds) | `api.getRetryMaxBackoffMillis` | `API_GET_RETRY_MAX_BACKOFF_MILLIS` | `1000` |
+| Connect/read timeout in milliseconds | `api.requestTimeoutMillis` | `API_REQUEST_TIMEOUT_MILLIS` | `2000` |
+| Initial GET retry backoff in milliseconds | `api.getRetryInitialBackoffMillis` | `API_GET_RETRY_INITIAL_BACKOFF_MILLIS` | `100` |
+| Maximum GET retry backoff in milliseconds | `api.getRetryMaxBackoffMillis` | `API_GET_RETRY_MAX_BACKOFF_MILLIS` | `1000` |
 
 Each system property takes precedence over its corresponding environment variable. The API base URL must be an absolute URL with a host. GET attempts must be an integer from 1 through 5, inclusive; the attempt count includes the initial request. Request timeout must be greater than zero. Backoff values must be non-negative and the maximum must be at least the initial delay. Invalid values fail configuration instead of silently falling back.
 
@@ -38,13 +38,9 @@ mvn test -Dtest.environment=staging -Dapi.baseUrl=https://api.example.test `
 
 ## Retry behavior
 
-`OrdersApiClient.getOrder` retries responses with status `500`, `502`, `503`, or `504`, up to the configured total number of attempts. A successful response or any other status (including `400`, `401`, `403`, and `404`) is returned immediately. The cap is five attempts, including the first call. Before each retry, the client waits using exponential backoff, starting at the configured initial delay and capped at the configured maximum.
+`OrdersApiClient.getOrder` retries responses with status `500`, `502`, `503`, or `504`, up to the configured total number of attempts. A successful response or any other status (including `400`, `401`, `403`, and `404`) is returned immediately. The cap is five attempts, including the first call. Before each retry, the client waits using exponential backoff: initial delay, then doubled on each retry, capped at the configured maximum.
 
-The request timeout configures both connection establishment and socket-read timeout. A timeout or other transport exception is not retried. Only GET uses the status retry loop. `createOrder` sends one POST and returns its response without retry, avoiding duplicate side effects.
-
-## Application configuration
-
-The API reads its PostgreSQL connection from Spring's standard `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` environment variables. The defaults in `application.properties` and `docker-compose.yml` are synthetic local development values. The demo tokens can be overridden with `ORDERS_READER_TOKEN` and `ORDERS_ADMIN_TOKEN`; these simple static tokens are for the learning example only.
+The request timeout configures both connection establishment and socket-read timeout through REST Assured's existing HTTP client. A timeout/transport exception is returned as an exception and is not retried. Only the GET method uses the status retry loop. `createOrder` sends one POST and returns its response without retry, avoiding duplicate side effects. The focused deterministic examples are in `OrderApiTest`.
 
 ## Secrets and safe use
 
