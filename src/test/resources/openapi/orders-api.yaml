@@ -103,9 +103,11 @@ components:
         sku:
           type: string
           minLength: 1
+          maxLength: 100
         quantity:
           type: integer
           minimum: 1
+          maximum: 1000
     Order:
       type: object
       required:
