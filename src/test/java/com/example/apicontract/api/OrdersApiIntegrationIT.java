@@ -1,6 +1,7 @@
 package com.example.apicontract.api;
 
 import com.example.apicontract.OrdersApiApplication;
+import io.restassured.response.Response;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -11,8 +12,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest(
         classes = OrdersApiApplication.class,
@@ -35,7 +36,7 @@ class OrdersApiIntegrationIT {
 
     @Test
     void createdOrderIsPersistedAndCanBeReadBack() {
-        Integer orderId = given()
+        Response created = given()
                 .port(port)
                 .header("Authorization", "Bearer demo-admin-token")
                 .contentType("application/json")
@@ -45,11 +46,12 @@ class OrdersApiIntegrationIT {
                 .then()
                 .statusCode(201)
                 .body("status", equalTo("CREATED"))
-                .body("total", closeTo(25.0, 0.001))
                 .extract()
-                .path("id");
+                .response();
+        Integer orderId = created.jsonPath().getInt("id");
+        assertEquals(25.0, created.jsonPath().getObject("total", Number.class).doubleValue(), 0.001);
 
-        given()
+        Response readBack = given()
                 .port(port)
                 .header("Authorization", "Bearer demo-reader-token")
                 .when()
@@ -58,8 +60,10 @@ class OrdersApiIntegrationIT {
                 .statusCode(200)
                 .body("id", equalTo(orderId))
                 .body("status", equalTo("CREATED"))
-                .body("total", closeTo(25.0, 0.001))
-                .body("currency", equalTo("USD"));
+                .body("currency", equalTo("USD"))
+                .extract()
+                .response();
+        assertEquals(25.0, readBack.jsonPath().getObject("total", Number.class).doubleValue(), 0.001);
     }
 
     @Test
